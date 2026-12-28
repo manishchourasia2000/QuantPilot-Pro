@@ -1326,15 +1326,19 @@ class Engine:
             self.toast("success", f"{strat.label} ON", f"{rt.label} · {', '.join(dep['instruments'])}.{note}")
         return f"{strat.label} is active on {rt.label}.{note}"
 
-    def update_deployment(self, dep_id: str, instruments: Optional[list[str]] = None, params: Optional[dict] = None) -> dict:
+    def update_deployment(self, dep_id: str, instruments: Optional[list[str]] = None, params: Optional[dict] = None,
+                          account_id: Optional[str] = None) -> dict:
         d = self.deployments.get(dep_id)
         if d is None:
             return {"ok": False, "message": "Strategy deployment not found."}
+        target_account = account_id if account_id is not None else d["account_id"]
+        if target_account != d["account_id"] and d["status"] == "active":
+            return {"ok": False, "message": "Stop the strategy before switching its account."}
         inst = list(dict.fromkeys(instruments)) if instruments is not None else d["instruments"]
-        err, coerced = self._validate_deployment(d["strategy"], d["account_id"], inst, {**d.get("params", {}), **(params or {})}, dep_id)
+        err, coerced = self._validate_deployment(d["strategy"], target_account, inst, {**d.get("params", {}), **(params or {})}, dep_id)
         if err:
             return {"ok": False, "message": err}
-        d.update({"instruments": inst, "params": coerced})
+        d.update({"account_id": target_account, "instruments": inst, "params": coerced})
         self.db.save_deployment(d)
         self._ensure_demo_markets()
         self._emit_deployments()

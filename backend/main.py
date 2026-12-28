@@ -86,6 +86,14 @@ async def state() -> dict:
     return await asyncio.to_thread(eng().state)
 
 
+@app.get("/api/session")
+async def session() -> dict:
+    from .core.indicators import session_info
+
+    e = eng()
+    return session_info(datetime.fromtimestamp(e.clock(), tz=timezone.utc))
+
+
 @app.get("/api/candles")
 async def candles(instrument: str = "XAUUSD", n: int = 400, source: Optional[str] = None, tf: str = "M5") -> dict:
     e = eng()
@@ -249,6 +257,7 @@ class DeploymentBody(BaseModel):
 
 
 class DeploymentPatch(BaseModel):
+    account_id: Optional[str] = None
     instruments: Optional[list[str]] = None
     params: Optional[dict[str, Any]] = None
 
@@ -277,7 +286,7 @@ async def create_deployment(body: DeploymentBody) -> dict:
 
 @app.patch("/api/deployments/{dep_id}")
 async def update_deployment(dep_id: str, body: DeploymentPatch) -> dict:
-    return await asyncio.to_thread(eng().update_deployment, dep_id, body.instruments, body.params)
+    return await asyncio.to_thread(eng().update_deployment, dep_id, body.instruments, body.params, body.account_id)
 
 
 @app.get("/api/deployments/{dep_id}/positions")
